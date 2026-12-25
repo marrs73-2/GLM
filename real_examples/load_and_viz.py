@@ -16,7 +16,15 @@ print("GLM: Visualization started")
 d, all_s = load_result(f"real_examples/npz_saves/{filename}.npz")
 
 
+# view_field(d["V"], d["F"], all_s,
+#            norm=d["norm_f"],
+#            crosses=(d["e_mid"], d["e_pd1"], d["e_pd2"], 0.2 * d["e_len"]),
+#            sing_pos=d["s_pos_edge"])
+
+
+
 view_field(d["V"], d["F"], all_s,
            norm=d["norm_f"],
            crosses=(d["e_mid"], d["e_pd1"], d["e_pd2"], 0.2 * d["e_len"]),
-           sing_pos=d["s_pos_edge"])
+           vectors_data=(d["e_mid"], d["e_dir"], d["e_norm"]),   # e_norm = |DOF|
+           sing_pos=d["s_pos_edge"], vectors=True)

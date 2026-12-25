@@ -57,10 +57,12 @@ def load_mesh(path, name="imported"):
     return name
 
 def save_result(path, result, all_s, sing_pos=None):
-    from crossfield.new_viz import edge_cross_vectors
+    from crossfield.new_viz import edge_cross_vectors, edge_dof_vectors
     from crossfield.singularities import triangle_cross_vectors
     mesh = result.fem.mesh
     mid, pd1, pd2, norm_e = edge_cross_vectors(result)
+    mid_d, dir_d, norm_d = edge_dof_vectors(result)
+
     elen = np.linalg.norm(mesh.V[mesh.EV[:, 1]] - mesh.V[mesh.EV[:, 0]], axis=1)
     s = all_s.interior
     np.savez_compressed(
@@ -72,7 +74,7 @@ def save_result(path, result, all_s, sing_pos=None):
         s_index=s.index, s_suspicious=s.suspicious,
         s_pos_edge=(s.position if sing_pos is None else sing_pos),
         c_ids=all_s.corner_ids, c_index=all_s.corner_index,
-        total=all_s.total, chi=all_s.chi, residual=all_s.residual,
+        total=all_s.total, chi=all_s.chi, residual=all_s.residual, e_dir=dir_d
     )
 
 def load_result(path):
@@ -82,6 +84,7 @@ def load_result(path):
                       d["s_index"], d["s_suspicious"])
     all_s = AllSingularities(s, d["c_ids"], d["c_index"],
                              float(d["total"]), int(d["chi"]), float(d["residual"]))
+    
     return d, all_s
 
 

@@ -131,7 +131,7 @@ def view_singularities(V, F, sing=None, *, crosses=None, cross_scale=0.2,
     if all_s is not None:
         info += (f"\nsum={all_s.total:+.4f}  chi={all_s.chi}"
                  f"  residual={all_s.residual:+.2e}\n")
-        info += f"positive sing. count = {plus_count}, negative sing. count = {minus_count}"
+        info += f"\npositive sing. count = {plus_count}, negative sing. count = {minus_count}"
     p.add_text(info, font_size=12, color="black", position="upper_left")
 
     if legend:
@@ -242,12 +242,59 @@ def singularity_edge_positions(result, sing):
         out[j] = 0.5 * (V[EV[e, 0]] + V[EV[e, 1]])
     return out
 
+def edge_dof_vectors(result):
+    mesh = result.fem.mesh
+    Fn = result.fem.local_nodal(result.x)
+    V, F, FE, EV, nrm = mesh.V, mesh.F, mesh.FE, mesh.EV, mesh.normal
+    ne = len(EV)
+
+    e0 = FE[:, 0]
+    d0 = V[EV[e0, 1]] - V[EV[e0, 0]]
+    d0 /= np.linalg.norm(d0, axis=1, keepdims=True)
+    t0 = np.cross(nrm, d0)
+
+    G = FE
+    mid = 0.5 * (V[EV[G, 0]] + V[EV[G, 1]])
+    phi = np.arctan2(Fn[..., 1], Fn[..., 0])          # 4θ в фрейме ребра 0
+
+    alpha = np.arctan2(d0[:, 1], d0[:, 0])            # ориентация ребра 0 (плоский случай)
+    phi_phys = phi + 3.0 * alpha[:, None]             # <<< недостающие 3α (4-кратность)
+
+    dirv = (np.cos(phi_phys)[..., None] * d0[:, None, :]
+            + np.sin(phi_phys)[..., None] * t0[:, None, :])
+    norm = np.linalg.norm(Fn, axis=2)
+
+    mid_e = np.zeros((ne, 3)); dir_e = np.zeros((ne, 3)); norm_e = np.zeros(ne)
+    idx = G.ravel()
+    mid_e[idx] = mid.reshape(-1, 3)
+    dir_e[idx] = dirv.reshape(-1, 3)
+    norm_e[idx] = norm.ravel()
+    return mid_e, dir_e, norm_e
+
+
+def arrows_polydata(mid, dirv, length, thickness=1.0):
+    """thickness — множитель радиуса древка/наконечника (длина не меняется)."""
+    mid = np.asarray(mid, dtype=np.float64).reshape(-1, 3)
+    d = np.asarray(dirv, dtype=np.float64).reshape(-1, 3)
+    d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-16)
+    L = np.broadcast_to(np.asarray(length, dtype=np.float64), (len(mid),))
+
+    arrow = pv.Arrow()                      # единичная стрелка вдоль +Z
+    if thickness != 1.0:
+        arrow.points[:, :2] *= thickness    # локальные x,y = радиус; z = длина, не трогаем
+
+    cloud = pv.PolyData(mid)
+    cloud["vec"] = d * L[:, None]
+    return cloud.glyph(orient="vec", scale="vec", geom=arrow, factor=1.0)
+
+
 def view_field(V, F, sing=None, *, result=None, norm=None, crosses=None,
                sing_pos=None, cmap=False, smooth=True, cmap_name="jet",
                colorbar_title="Crossfield", cross_scale=0.2,
+               vectors=False, vector_scale=0.35, vector_by_norm=False,   # <<< новое
                labels=False, show_vertices=True, show_suspicious=True,
                show_triangles=False, opacity=1.0, radius_frac=0.012,
-               cpos="iso", window_size=(1200, 900), screenshot=None):
+               cpos="iso", window_size=(1200, 900), screenshot=None, vectors_data=None, vector_thickness=2.0):
     from crossfield.singularities import triangle_cross_vectors
 
     V = np.asarray(V, dtype=np.float64)
@@ -307,6 +354,17 @@ def view_field(V, F, sing=None, *, result=None, norm=None, crosses=None,
             rr = cross_scale * h
         add("crosses", crosses_polydata(cent, pd1, pd2, rr),
             color="black", line_width=2, render_lines_as_tubes=True)
+            
+
+    vec = vectors_data
+    if vec is None and result is not None:
+        vec = edge_dof_vectors(result)
+    if vec is not None:                                 # слой создаётся ВСЕГДА при наличии данных
+        mid, dirv, nv = vec
+        h = float(np.median(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+        L = (vector_scale * nv) if vector_by_norm else (vector_scale * h)
+        add("vectors", arrows_polydata(mid, dirv, L, thickness=vector_thickness),
+            color="darkgreen")
 
     # --- сингулярности ---
     if sing is not None and len(sing):
@@ -340,11 +398,13 @@ def view_field(V, F, sing=None, *, result=None, norm=None, crosses=None,
                                always_visible=True, margin=0)
 
     # --- дебаг-текст и легенда ---
-    info = f"V={len(V)}  F={len(F)}  {'CLOSED' if edges.n_points == 0 else 'open'}"
+    info = f"\n\nV={len(V)}  F={len(F)}  {'CLOSED' if edges.n_points == 0 else 'open'}"
     if all_s is not None:
         info += (f"\nsum={all_s.total:+.4f}  chi={all_s.chi}"
                  f"  residual={all_s.residual:+.2e}")
-    info += ("\n[s] sing   [x] crosses   [c] |F| colormap   "
+    info += f"neg. sing. count = {(q<0).sum()}, pos. sing. count = {(q>0).sum()}"
+    info += "\n\n Hotkey controls:"
+    info += ("\n[s] sing   [x] crosses   [v] vectors     [c] colormap\n "
              "[u] suspicious   [t] text   [l] legend")
     tx = p.add_text(info, font_size=12, color="black", position="upper_left")
 
@@ -359,7 +419,7 @@ def view_field(V, F, sing=None, *, result=None, norm=None, crosses=None,
 
     # --- состояние и переключение ---
     state = dict(sing=True, crosses=True, suspicious=show_suspicious,
-                 text=True, legend=True, cmap=cmap)
+                 text=True, legend=True, cmap=cmap, vectors=vectors)
 
     def set_vis(name, vis):
         a = actors.get(name)
@@ -375,18 +435,21 @@ def view_field(V, F, sing=None, *, result=None, norm=None, crosses=None,
             set_vis(n, state["sing"])
         set_vis("crosses", state["crosses"])
         set_vis("suspicious", state["suspicious"])
+        set_vis("vectors", state["vectors"]) 
         if tx is not None:
             tx.SetVisibility(state["text"])
         if lg is not None:
             lg.SetVisibility(state["legend"])
 
     def toggle(name):
+        cp = p.camera_position          # запомнить ракурс/зум
         state[name] = not state[name]
         apply_state()
-        p.update()
+        p.render()
+        p.camera_position = cp   
 
     for key, name in (("s", "sing"), ("x", "crosses"), ("c", "cmap"),
-                      ("u", "suspicious"), ("t", "text"), ("l", "legend")):
+                      ("u", "suspicious"), ("t", "text"), ("l", "legend"), ("v", "vectors")):
         p.add_key_event(key, lambda n=name: toggle(n))
 
     def on_pick(pt):

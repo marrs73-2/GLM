@@ -153,6 +153,7 @@ def solve_cross_field(mesh, eps=None, eps_factors=(8, 4, 2, 1), tol=1e-9,
         if not ok:
             print(f"warning: Newton did not converge for eps={eps * k:.4g}")
     for _ in range(saddle_checks):
+        print("GLM: started saddle checks...")
         x, moved = escape_saddle(fem, x, eps, free, verbose=verbose)
         if not moved:
             break
