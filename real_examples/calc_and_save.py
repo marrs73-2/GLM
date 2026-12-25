@@ -10,6 +10,7 @@ import sys
 from crossfield.auxilaries import Timer, save_result
 
 filename = sys.argv[1] if len(sys.argv) > 1 else "real_examples/3D_blocks.msh"
+eps_arg = float(sys.argv[2]) if len(sys.argv) > 2 else 0.01
 # Получение данных о начальной триангуляции из готовой модели gmsh
 load_mesh(f"real_examples/{filename}.msh", name="imported")
 
@@ -23,7 +24,7 @@ V, F = get_triangulation()
 mesh = TriMesh.from_arrays(V, F)
 
 with Timer("cross field calculation"):
-    result = solve_cross_field(mesh, eps=0.01)
+    result = solve_cross_field(mesh, eps=eps_arg)
 
 print("GLM: started calculating singularities")
 mesh = result.fem.mesh
@@ -32,5 +33,5 @@ with Timer("singularities calculation"):
     s = all_singularities(result)
 
 print("GLM: saving calculated data")
-save_result("real_examples/{filename}.npz", result, s, sing_pos=None)
+save_result(f"real_examples/{filename}.npz", result, s, sing_pos=None)
 

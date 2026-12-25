@@ -36,4 +36,7 @@ gmsh.option.setNumber("Mesh.CharacteristicLengthMin", 0.5)
 gmsh.option.setNumber("Mesh.CharacteristicLengthMax", 1.0) # влияет именно эта характеристика в основном на кол-во элементов
 
 gmsh.model.mesh.generate(2)
-gmsh.write("3D_blocks_fine.msh")
+if os.path.basename(os.getcwd()) == "diploma":
+    gmsh.write("real_examples/models/3D_blocks_fine.msh")
+else:
+    gmsh.write("3D_blocks_fine.msh")
