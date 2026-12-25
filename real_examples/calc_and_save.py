@@ -9,10 +9,10 @@ import gmsh
 import sys
 from crossfield.auxilaries import Timer, save_result
 
-filename = sys.argv[1] if len(sys.argv) > 1 else "real_examples/3D_blocks.msh"
+filename = sys.argv[1] if len(sys.argv) > 1 else "3D_blocks"
 eps_arg = float(sys.argv[2]) if len(sys.argv) > 2 else 0.01
 # Получение данных о начальной триангуляции из готовой модели gmsh
-load_mesh(f"real_examples/{filename}.msh", name="imported")
+load_mesh(f"real_examples/models/{filename}.msh", name="imported")
 
 # визуализация сетки сразу для отладки
 # gmsh.fltk.run()
@@ -33,5 +33,5 @@ with Timer("singularities calculation"):
     s = all_singularities(result)
 
 print("GLM: saving calculated data")
-save_result(f"real_examples/{filename}.npz", result, s, sing_pos=None)
+save_result(f"real_examples/npz_saves/{filename}_{eps_arg}.npz", result, s, sing_pos=None)
 

@@ -8,12 +8,12 @@ from crossfield.singularities import all_singularities, triangle_cross_vectors
 import gmsh
 import sys
 
-filename = sys.argv[1] if len(sys.argv) > 1 else "real_examples/3D_blocks.msh"
+filename = sys.argv[1] if len(sys.argv) > 1 else "3D_blocks"
 
 from crossfield.auxilaries import  load_result
 
 print("GLM: Visualization started")
-d, all_s = load_result(f"real_examples/{filename}.npz")
+d, all_s = load_result(f"real_examples/npz_saves/{filename}.npz")
 
 
 view_field(d["V"], d["F"], all_s,
