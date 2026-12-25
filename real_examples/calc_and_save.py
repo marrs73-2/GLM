@@ -1,0 +1,36 @@
+from unittest import result
+
+from crossfield.auxilaries import load_mesh, get_triangulation
+from crossfield.auxilaries import get_triangulation
+from crossfield import (TriMesh, solve_cross_field, find_singularities, all_singularities)
+from crossfield.new_viz import view_singularities, singularity_edge_positions, view_crossfield, edge_cross_vectors, view_field
+from crossfield.singularities import all_singularities, triangle_cross_vectors
+import gmsh
+import sys
+from crossfield.auxilaries import Timer, save_result
+
+filename = sys.argv[1] if len(sys.argv) > 1 else "real_examples/3D_blocks.msh"
+# Получение данных о начальной триангуляции из готовой модели gmsh
+load_mesh(f"real_examples/{filename}.msh", name="imported")
+
+# визуализация сетки сразу для отладки
+# gmsh.fltk.run()
+# gmsh.finalize()
+
+V, F = get_triangulation()
+
+# Расчёт поля крестов и сингулярностей
+mesh = TriMesh.from_arrays(V, F)
+
+with Timer("cross field calculation"):
+    result = solve_cross_field(mesh, eps=0.01)
+
+print("GLM: started calculating singularities")
+mesh = result.fem.mesh
+
+with Timer("singularities calculation"):
+    s = all_singularities(result)
+
+print("GLM: saving calculated data")
+save_result("real_examples/{filename}.npz", result, s, sing_pos=None)
+
